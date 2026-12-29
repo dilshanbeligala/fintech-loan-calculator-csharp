@@ -10,7 +10,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          include-prerelease: true
       - run: dotnet build src/LankaLoan.Web -c Release
       - run: dotnet test tests/LankaLoan.Tests -c Release
       - run: dotnet publish src/LankaLoan.Public -c Release -o .publish/public

@@ -83,7 +83,7 @@ public class LoanTests
         Assert.True(b.WithinBudget);
     }
     [Fact]
-    public void Exports()
+    public void ExportFormatsAreValid()
     {
         var r=Calculator.Calculate(new(100000,0,12,120));
         Assert.StartsWith("%PDF-1.4",System.Text.Encoding.ASCII.GetString(Exports.Pdf(r)));
