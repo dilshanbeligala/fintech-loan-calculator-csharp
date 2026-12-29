@@ -2,9 +2,11 @@
 
 Sri Lanka loan planning dashboard • .NET 11 • Blazor Interactive Server • ASP.NET Core minimal API • SQLite
 
+**Live public demo:** https://lankaloan.vercel.app (Vercel Hobby, Blazor WebAssembly)
+
 ## Run locally on macOS
 
-Extract the ZIP. In Terminal, change to its root (the folder containing this README).
+Clone this repository or extract the source ZIP. In Terminal, change to its root (the folder containing this README).
 
 ```bash
 dotnet --version
@@ -42,7 +44,7 @@ See docs/BANK-RESEARCH.md. Snapshot accessed 2026-12-29; data never refreshes au
 POST /api/calculate (LoanInput JSON), POST /api/affordability (Affordability JSON), GET /api/products, POST /api/export/csv and /api/export/pdf (LoanInput JSON). See docs/API.md.
 
 ## Deployment / privacy
-Local single-user application. Use loopback only. Stored scenario names and values are shared among users if hosted; do not publish a multi-user deployment until adding authentication, per-user isolation, authorization, HTTPS and abuse/rate controls. Do not store NIC numbers, bank accounts or personal financial records in names. No connection to banks. CI is provided but has not run. The authoring environment installed SDK 11.0.101, but its security review stopped the build during project restore. The C# build, xUnit, browser runtime and HTTP tests remain unverified. No hosting or paid services were provisioned.
+Local single-user application. Use loopback only. Stored scenario names and values are shared among users if hosted; do not publish a multi-user deployment until adding authentication, per-user isolation, authorization, HTTPS and abuse/rate controls. Do not store NIC numbers, bank accounts or personal financial records in names. No connection to banks. CI is provided. The public Blazor WebAssembly build and browser preview have been verified on Vercel. The separate ASP.NET Core/SQLite build, xUnit and HTTP tests have not yet been independently verified; see the GitHub Actions results. No paid service was provisioned.
 
 ## Public Vercel build
 
@@ -61,4 +63,4 @@ Open http://localhost:5081. Before deploying, test all tabs, both languages/them
 
 Push this repository to GitHub. Import the repository in the personal Hobby workspace at https://vercel.com/new. Keep framework preset Other and root directory the repository root. The checked-in vercel.json provides the SDK build command and static WASM output directory. Vercel's build downloads the official .NET SDK 11.0.101 if needed, restores packages and publishes the WASM assets. Do not enable paid add-ons. After it builds, open the generated URL and test calculations, storage, downloads and mobile layout. If the remote build environment cannot run the SDK installer, publish on your Mac and upload the generated wwwroot folder via a Vercel CLI static project instead.
 
-No live deployment has been created or verified. Keep the personal portfolio deployment on Hobby for personal non-commercial use; check plan limits before enabling additional services.
+The public demo is live at https://lankaloan.vercel.app. Keep it on Hobby for personal non-commercial use; check plan limits before enabling additional services.

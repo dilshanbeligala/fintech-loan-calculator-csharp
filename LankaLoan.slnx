@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LankaLoan.Domain/LankaLoan.Domain.csproj" />
+    <Project Path="src/LankaLoan.Application/LankaLoan.Application.csproj" />
+    <Project Path="src/LankaLoan.Infrastructure/LankaLoan.Infrastructure.csproj" />
+    <Project Path="src/LankaLoan.Web/LankaLoan.Web.csproj" />
+    <Project Path="src/LoanCalculator/LoanCalculator.csproj" />
+    <Project Path="src/LankaLoan.Public/LankaLoan.Public.csproj" />
+  </Folder>
+  <Folder Name="/tests/"><Project Path="tests/LankaLoan.Tests/LankaLoan.Tests.csproj" /></Folder>
+</Solution>

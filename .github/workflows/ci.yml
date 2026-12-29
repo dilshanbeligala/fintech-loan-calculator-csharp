@@ -1,0 +1,33 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          include-prerelease: true
+      - run: dotnet build src/LankaLoan.Web -c Release
+      - run: dotnet test tests/LankaLoan.Tests -c Release
+      - run: dotnet publish src/LankaLoan.Public -c Release -o .publish/public
+      - run: dotnet run --project src/LoanCalculator -- --test
+      - name: HTTP integration smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LoanDb="$RUNNER_TEMP/lankaloan-ci.db"
+          dotnet run --project src/LankaLoan.Web -c Release --no-build --urls http://127.0.0.1:5078 > "$RUNNER_TEMP/server.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true; cat "$RUNNER_TEMP/server.log"' EXIT
+          for i in {1..60}; do curl -fsS http://127.0.0.1:5078/api/products > /tmp/products.json && break || sleep 1; done
+          python -c 'import json; assert len(json.load(open("/tmp/products.json")))>=10'
+          curl -fsS http://127.0.0.1:5078/ > /tmp/index.html
+          grep -q LankaLoan /tmp/index.html
+          curl -fsS -H 'Content-Type: application/json' -d '{"value":100000,"deposit":0,"rate":12,"months":12}' http://127.0.0.1:5078/api/calculate > /tmp/result.json
+          python -c 'import json; r=json.load(open("/tmp/result.json")); assert r["firstPayment"]==8884.88 and r["schedule"][-1]["balance"]==0'
+          curl -fsS -H 'Content-Type: application/json' -d '{"value":100000,"deposit":0,"rate":12,"months":12}' http://127.0.0.1:5078/api/export/pdf -o /tmp/report.pdf
+          head -c 8 /tmp/report.pdf | grep -q '%PDF-1.4'

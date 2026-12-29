@@ -1,0 +1,3 @@
+60 boundary combinations plus sample, early repayment, reset and flat-rate checks passed.
+
+Project-reference XML verified. C# build, xUnit, UI runtime and HTTP tests remain unverified: automatic security review stopped the build during restore.

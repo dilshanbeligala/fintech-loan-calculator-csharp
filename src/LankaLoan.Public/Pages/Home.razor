@@ -1,0 +1,138 @@
+@page "/"
+@inject ILoanStore Store
+@inject IJSRuntime JS
+
+<div class="shell @(dark?"dark":"")" lang="@(si?"si":"en")">
+ <aside>
+  <div class="brand"><div class="mark">L</div><div>LankaLoan<small>LOAN PLANNER</small></div></div>
+  <nav>
+   @foreach(var item in tabs)
+   {
+    <button class="nav @(tab==item.Key?"active":"")" @onclick="()=>tab=item.Key"><span>@item.Icon</span>@T(item.En,item.Si)</button>
+   }
+  </nav>
+  <div class="asidefoot"><span class="status-dot"></span> @T("Browser workspace","බ්‍රවුසරයේ වැඩ අවකාශය")<br/><small>@T("Estimates only · LKR","ඇස්තමේන්තු පමණි · රු.")</small></div>
+ </aside>
+ <main>
+  <header><div class="eyebrow">@T("PERSONAL FINANCE / SRI LANKA","පෞද්ගලික මූල්‍ය / ශ්‍රී ලංකාව")</div><div class="tools"><button @onclick="()=>si=!si">@(si?"English":"සිංහල")</button><button @onclick="()=>dark=!dark">@(dark?"☀":"☾") <span>@T(dark?"Light":"Dark",dark?"ආලෝක":"අඳුරු")</span></button></div></header>
+  @if(tab=="calculator")
+  {
+   <section class="intro"><h1>@T("Plan your next loan.","ඔබේ ණය සැලසුම් කරන්න.")</h1><p>@T("Understand the monthly payment, interest and total cost before borrowing.","ණය ගැනීමට පෙර මාසික වාරිකය, පොලිය හා මුළු පිරිවැය දැනගන්න.")</p></section>
+   <div class="types">
+    @foreach(var cat in categories)
+    { <button class="@(category==cat.Key?"selected":"")" @onclick="()=>SelectCategory(cat.Key)"><span>@cat.Icon</span>@T(cat.En,cat.Si)</button> }
+   </div>
+   <div class="workspace">
+    <section class="panel">
+     <div class="panelheading"><h2>@T("Loan details","ණය විස්තර")</h2><span class="pill">LKR</span></div>
+     <label>@T(category is "housing" or "vehicle"?"Property / vehicle value":"Loan amount",category is "housing" or "vehicle"?"දේපළ / වාහන වටිනාකම":"ණය මුදල")<input type="number" min="100" step="1000" @bind="value"/></label>
+     <label>@T("Down payment (LKR)","මූලික ගෙවීම (රු.)")<input type="number" min="0" @bind="deposit"/></label>
+     <div class="fields">
+      <label>@T("Annual rate (%)","වාර්ෂික පොලිය (%)")<input type="number" min="0" max="100" step="0.01" @bind="rate"/></label>
+      <label>@T("Term (months)","කාලය (මාස)")<input type="number" min="1" max="480" @bind="months"/></label>
+     </div>
+     <label>@T("Interest method","පොලී ක්‍රමය")<select @bind="method"><option value="reducing">@T("Reducing balance (EMI)","අඩුවන ශේෂය")</option><option value="flat">@T("Flat rate","ස්ථාවර මුල් මුදල මත පොලිය")</option></select></label>
+     <label>@T("Upfront fees (LKR)","ආරම්භක ගාස්තු (රු.)")<input type="number" min="0" @bind="fee"/></label>
+     <details><summary>@T("Early repayment & rate changes","අමතර ගෙවීම් හා පොලී වෙනස්වීම්")</summary>
+      <p class="muted">@T("Reducing-balance loans only. Reset month 0 means no rate change.","අඩුවන ශේෂ ණය සඳහා පමණි. මාසය 0 නම් වෙනසක් නැත.")</p>
+      <div class="fields"><label>@T("Extra each month","මාසික අමතර ගෙවීම")<input type="number" @bind="extra"/></label><label>@T("Starting month","ආරම්භක මාසය")<input type="number" @bind="extraStart"/></label>
+       <label>@T("Rate reset month","පොලිය වෙනස් වන මාසය")<input type="number" @bind="reset"/></label><label>@T("New annual rate (%)","නව වාර්ෂික පොලිය (%)")<input type="number" step="0.01" @bind="resetRate"/></label></div>
+      <label>@T("Early settlement fee estimate","කලින් අවසන් කිරීමේ ගාස්තුව")<input type="number" @bind="settlementFee"/></label>
+     </details>
+     <button class="primary" @onclick="Compute">@T("Calculate repayment","වාරිකය ගණනය කරන්න") <span>→</span></button>
+     <p class="muted">@T("Default rate is an illustrative assumption. Enter your lender’s quoted rate and fees.","පෙරනිමි අගය උදාහරණයකි. බැංකුවේ සැබෑ පොලිය හා ගාස්තු ඇතුළත් කරන්න.")</p>
+    </section>
+    <div class="results">
+     @if(result is not null && active is not null)
+     {
+      <section class="hero"><div class="eyebrow">@T("ESTIMATED FIRST PAYMENT","ඇස්තමේන්තුගත පළමු වාරිකය")</div>
+       <div class="big"><span>LKR</span> @M(result.FirstPayment)</div><div class="hero-sub">@active.Months @T("months","මාස") · @active.Rate% p.a. · @T(active.Method=="flat"?"Flat":"Reducing balance",active.Method=="flat"?"මුල් මුදල":"අඩුවන ශේෂය")</div>
+       <div class="hero-metrics"><div><small>@T("Loan principal","ණය මුදල")</small><strong>@M(result.Principal)</strong></div><div><small>@T("Total repayment incl. fees","ගාස්තු සහිත මුළු ගෙවීම")</small><strong>@M(result.TotalPaid)</strong></div></div>
+      </section>
+      <section class="panel breakdown">
+       <h2>@T("Cost breakdown","පිරිවැය විස්තරය")</h2>
+       <div class="chartrow"><div class="donut" style="@Donut"><div><strong>@Math.Round(result.Principal/result.TotalPaid*100)%</strong><small>@T("Principal","ණය මුදල")</small></div></div>
+        <div class="legend"><div><i class="principal"></i>@T("Principal","ණය මුදල")<b>@M(result.Principal)</b></div><div><i class="interest"></i>@T("Interest","පොලිය")<b>@M(result.TotalInterest)</b></div><div><i class="fees"></i>@T("Fees","ගාස්තු")<b>@M(result.Fees)</b></div></div></div>
+       <div class="metrics"><div><small>@T("Payoff term","ණය අවසන් කාලය")</small><b>@result.PayoffMonths @T("mo","මාස")</b></div><div><small>@T("Estimated effective annual rate","සඵල වාර්ෂික පොලිය")</small><b>@(result.EffectiveRate?.ToString("0.00") ?? "—")%</b></div><div><small>@T("Net early repayment savings","ශුද්ධ පොලී ඉතිරිය")</small><b>@M(result.NetSaved)</b></div></div>
+      </section>
+      <section class="panel"><div class="panelheading"><h2>@T("Save or export","සුරකින්න / අපනයනය")</h2></div>
+       <div class="export"><input aria-label="Scenario name" placeholder="@T("Scenario name","සැලසුමේ නම")" @bind="saveName"/><button @onclick="Save">@T("Save","සුරකින්න")</button></div><div class="actions"><button @onclick='()=>Download("csv")'>↓ CSV</button><button @onclick='()=>Download("pdf")'>↓ PDF (EN)</button><button @onclick="()=>showSchedule=!showSchedule">@T(showSchedule?"Hide schedule":"View schedule",showSchedule?"සඟවන්න":"වාරික වගුව")</button></div>
+       <p class="muted">@T("Exports and saves use the last calculated scenario.","සුරැකීම සහ අපනයනය අවසන් ගණනය මත පදනම් වේ.")</p>
+      </section>
+     }
+    </div>
+   </div>
+   @if(showSchedule && result is not null)
+   {<section class="panel schedule"><h2>@T("Repayment schedule (LKR)","වාරික වගුව (රු.)")</h2><div class="scroll"><table><thead><tr><th>@T("Month","මාසය")</th><th>%</th><th>@T("Payment","වාරිකය")</th><th>@T("Principal","මුල් මුදල")</th><th>@T("Interest","පොලිය")</th><th>@T("Extra","අමතර")</th><th>@T("Balance","ශේෂය")</th></tr></thead><tbody>@foreach(var row in result.Schedule){<tr><td>@row.Month</td><td>@row.Rate</td><td>@M(row.Payment)</td><td>@M(row.Principal)</td><td>@M(row.Interest)</td><td>@M(row.Extra)</td><td>@M(row.Balance)</td></tr>}</tbody></table></div></section>}
+  }
+  else if(tab=="banks")
+  {
+   <section class="intro"><h1>@T("Explore bank products.","බැංකු ණය සසඳන්න.")</h1><p>@T("Published terms from official sources. Confirm a written offer before applying.","නිල මූලාශ්‍රවල කොන්දේසි. අයදුම් කිරීමට පෙර ලිඛිත මිල ගණන් තහවුරු කරන්න.")</p></section>
+   <div class="types">@foreach(var cat in categories){<button class="@(category==cat.Key?"selected":"")" @onclick="()=>category=cat.Key">@cat.Icon @T(cat.En,cat.Si)</button>}</div>
+   <div class="bankgrid">@foreach(var p in Catalog.Products.Where(x=>x.Category==category))
+   {<article class="panel bank"><div class="eyebrow">@p.Bank</div><h2>@p.Name</h2><div class="bankrate">@RateText(p)</div><p>@p.RateTerms</p><details><summary>@T("Eligibility & fees (EN)","සුදුසුකම් හා ගාස්තු (EN)")</summary><p>@p.Eligibility</p><p>@p.FeeTerms</p></details><div class="sources"><a href="@p.RateUrl" target="_blank" rel="noopener">@T("Rates","පොලී") ↗</a><a href="@p.ProductUrl" target="_blank" rel="noopener">@T("Product","නිෂ්පාදනය") ↗</a>@if(p.FeeUrl is not null){<a href="@p.FeeUrl" target="_blank" rel="noopener">@T("Fees","ගාස්තු") ↗</a>}</div><small>@T("Checked","පරීක්ෂා කළ දිනය") @p.Checked · @T("Effective","ක්‍රියාත්මක") @(p.Effective??"—")</small><button class="outline" @onclick="()=>UseProduct(p)">@T("Model with a confirmed quote","තහවුරු කළ අගය යොදන්න") →</button></article>}
+   </div>
+   <p class="muted">@T("No live rate feed. Maximum-only, introductory and variable rates are not equivalent to full-term fixed offers. Product text is retained in English for source accuracy.","සජීවී පොලී දත්ත නොමැත. උපරිම සහ වෙනස්වන පොලී සම්පූර්ණ ස්ථාවර පොලී සමඟ සමාන නොවේ.")</p>
+  }
+  else if(tab=="compare")
+  {
+   <section class="intro"><h1>@T("Compare two offers.","ණය යෝජනා දෙකක් සසඳන්න.")</h1><p>@T("Use the same principal and enter each lender’s confirmed rate, term, method and fees.","එකම මුල් මුදල සඳහා බැංකු දෙකේ තහවුරු කළ අගයන් යොදන්න.")</p></section>
+   <section class="panel"><label>@T("Loan principal (LKR)","ණය මුදල (රු.)")<input type="number" @bind="compareAmount"/></label><div class="comparegrid">
+    <div><h2>@T("Offer A","යෝජනාව A")</h2><label>@T("Lender name","බැංකුව")<input @bind="nameA"/></label><label>@T("Rate (%)","පොලිය (%)")<input type="number" step=".01" @bind="rateA"/></label><label>@T("Months","මාස")<input type="number" @bind="termA"/></label><label>@T("Fees","ගාස්තු")<input type="number" @bind="feeA"/></label><label>@T("Method","ක්‍රමය")<select @bind="methodA"><option value="reducing">EMI</option><option value="flat">Flat</option></select></label></div>
+    <div><h2>@T("Offer B","යෝජනාව B")</h2><label>@T("Lender name","බැංකුව")<input @bind="nameB"/></label><label>@T("Rate (%)","පොලිය (%)")<input type="number" step=".01" @bind="rateB"/></label><label>@T("Months","මාස")<input type="number" @bind="termB"/></label><label>@T("Fees","ගාස්තු")<input type="number" @bind="feeB"/></label><label>@T("Method","ක්‍රමය")<select @bind="methodB"><option value="reducing">EMI</option><option value="flat">Flat</option></select></label></div>
+   </div><button class="primary" @onclick="Compare">@T("Compare offers","සසඳන්න") →</button>
+   @if(a is not null && b is not null){<div class="scroll"><table><thead><tr><th></th><th>@compNameA</th><th>@compNameB</th></tr></thead><tbody><tr><td>@T("First payment","පළමු වාරිකය")</td><td>@M(a.FirstPayment)</td><td>@M(b.FirstPayment)</td></tr><tr><td>@T("Interest","පොලිය")</td><td>@M(a.TotalInterest)</td><td>@M(b.TotalInterest)</td></tr><tr><td>@T("Total incl. fees","මුළු ගෙවීම")</td><td>@M(a.TotalPaid)</td><td>@M(b.TotalPaid)</td></tr><tr><td>@T("Effective annual rate","සඵල පොලිය")</td><td>@a.EffectiveRate%</td><td>@b.EffectiveRate%</td></tr></tbody></table></div><p>@T("Difference in total cost","මුළු පිරිවැය වෙනස"): LKR @M(Math.Abs(a.TotalPaid-b.TotalPaid))</p>}
+   </section>
+  }
+  else if(tab=="budget")
+  {
+   <section class="intro"><h1>@T("Check affordability.","ගෙවීමේ හැකියාව පරීක්ෂා කරන්න.")</h1><p>@T("A personal budget estimate, never an approval or bank eligibility decision.","පෞද්ගලික අයවැය ඇස්තමේන්තුවකි. බැංකු අනුමැතියක් නොවේ.")</p></section>
+   <section class="panel"><div class="fields"><label>@T("Monthly net income","මාසික ශුද්ධ ආදායම")<input type="number" @bind="income"/></label><label>@T("Living expenses","ජීවන වියදම්")<input type="number" @bind="expenses"/></label><label>@T("Existing monthly debt","දැනට මාසික ණය")<input type="number" @bind="debt"/></label><label>@T("Proposed payment","යෝජිත වාරිකය")<input type="number" @bind="proposed"/></label><label>@T("Your debt ratio target (%)","ඔබේ ණය අනුපාත ඉලක්කය (%)")<input type="number" @bind="ratio"/></label></div><button class="primary" @onclick="Budget">@T("Check budget","අයවැය පරීක්ෂා කරන්න") →</button>@if(budget is not null){<div class="metrics"><div><small>@T("Debt ratio","ණය අනුපාතය")</small><b>@budget.DebtRatio%</b></div><div><small>@T("Monthly cash remaining","ඉතිරි මාසික මුදල")</small><b>@M(budget.IncomeLeft)</b></div><div><small>@T("Available for new debt","නව ණය සඳහා")</small><b>@M(budget.AvailableForLoan)</b></div></div><p>@T(budget.WithinBudget?"Within your selected budget target":"Above your selected budget target",budget.WithinBudget?"ඔබේ ඉලක්කය තුළ":"ඔබේ ඉලක්කය ඉක්මවයි")</p>}</section>
+  }
+  else
+  {
+   <section class="intro"><h1>@T("Saved scenarios.","සුරැකි සැලසුම්.")</h1><p>@T("Saved in this browser only. Clearing browser data removes scenarios.","මෙම බ්‍රවුසරයේ පමණක් සුරැකේ. බ්‍රවුසර දත්ත මැකූ විට සැලසුම් ඉවත් වේ.")</p></section>
+   <section class="panel">@if(saved.Count==0){<p>@T("No saved estimates yet.","තවම සුරැකි ඇස්තමේන්තු නොමැත.")</p>}@foreach(var row in saved){<div class="saved"><div><strong>@row.Name</strong><small>LKR @M(row.Input.Value-row.Input.Deposit) · @row.Input.Rate% · @row.Input.Months mo</small></div><button @onclick="()=>Load(row.Input)">@T("Open","විවෘත")</button><button @onclick="()=>Delete(row.Id)">@T("Delete","මකන්න")</button></div>}</section>
+  }
+  @if(message!=""){<div role="status" class="notice">@message <button @onclick='()=>message=""'>×</button></div>}
+  <footer>@T("For planning only · Actual bank interest, fees and terms may differ.","සැලසුම් සඳහා පමණි · සැබෑ බැංකු කොන්දේසි වෙනස් විය හැක.") <a href="https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/laws/cdg/fcrd_regulations_no_01_of_2023_e.pdf" target="_blank" rel="noopener">CBSL ↗</a></footer>
+ </main>
+</div>
+@code {
+ bool dark,si,showSchedule;
+ string tab="calculator",category="housing",method="reducing",message="",saveName="My loan";
+ decimal value=5000000,deposit=1000000,rate=12,fee,extra,resetRate=14,settlementFee;
+ int months=120,extraStart=1,reset;
+ LoanInput? active; LoanResult? result,a,b; IReadOnlyList<SavedLoan> saved=Array.Empty<SavedLoan>();
+ decimal compareAmount=1000000,rateA=12,rateB=14,feeA,feeB,income=200000,expenses=80000,debt=20000,proposed=50000,ratio=40;
+ int termA=60,termB=60; string nameA="Offer A",nameB="Offer B",compNameA="",compNameB="",methodA="reducing",methodB="reducing";
+ AffordabilityResult? budget;
+ (string Key,string En,string Si,string Icon)[] tabs=[("calculator","Calculator","ගණකය","◉"),("banks","Bank products","බැංකු ණය","▤"),("compare","Compare","සසඳන්න","⇄"),("budget","Affordability","ගෙවීමේ හැකියාව","◈"),("saved","Saved","සුරැකි","▧")];
+ (string Key,string En,string Si,string Icon)[] categories=[("personal","Personal","පෞද්ගලික","◎"),("housing","Housing","නිවාස","⌂"),("vehicle","Vehicle","වාහන","◇"),("business","Business","ව්‍යාපාර","▦")];
+ string T(string en,string sinhala)=>si?sinhala:en;
+ string RateText(BankProduct product)
+ {
+     string Format(decimal v)=>v.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+"%";
+     if(product.MinRate is decimal min && product.MaxRate is decimal max)
+         return min==max ? Format(min) : $"{Format(min)} – {Format(max)}";
+     if(product.MaxRate is decimal upper) return $"{T("Up to","උපරිම")} {Format(upper)}";
+     if(product.MinRate is decimal lower) return $"{T("From","සිට")} {Format(lower)}";
+     return T("Quote required","බැංකුවෙන් විමසන්න");
+ }
+ static string M(decimal d)=>d.ToString("N2",System.Globalization.CultureInfo.InvariantCulture);
+ string Donut=>result is null?"":FormattableString.Invariant($"background:conic-gradient(#20a18e 0 {result.Principal/result.TotalPaid*100}%,#92dacf 0 {(result.Principal+result.TotalInterest)/result.TotalPaid*100}%,#f1bb75 0 100%)");
+ protected override async Task OnInitializedAsync(){Compute();await Refresh();}
+ void Compute(){
+  try{var input=new LoanInput(value,deposit,rate,months,method,fee,extra,extraStart,reset,resetRate,settlementFee);var calculated=Calculator.Calculate(input);active=input;result=calculated;proposed=calculated.FirstPayment;message="";}
+  catch(ArgumentException e){message=e.Message;}
+ }
+ void SelectCategory(string key){category=key; if(key is "personal" or "business")deposit=0;Compute();}
+ void UseProduct(BankProduct p){category=p.Category;tab="calculator";message=T("Enter the confirmed lender rate and fees. No published range was automatically applied.","බැංකුවේ තහවුරු කළ පොලිය හා ගාස්තු ඇතුළත් කරන්න.");}
+ void Compare(){try{var left=Calculator.Calculate(new(compareAmount,0,rateA,termA,methodA,feeA));var right=Calculator.Calculate(new(compareAmount,0,rateB,termB,methodB,feeB));a=left;b=right;compNameA=nameA;compNameB=nameB;message="";}catch(ArgumentException e){message=e.Message;}}
+ void Budget(){try{budget=Calculator.Budget(new(income,expenses,debt,proposed,ratio));message="";}catch(ArgumentException e){message=e.Message;}}
+ async Task Refresh(){try{saved=await Store.ListAsync();}catch(Exception){message=T("Browser storage unavailable.","බ්‍රවුසර ගබඩාව ලබාගත නොහැක.");}}
+ async Task Save(){if(active is null)return;try{await Store.SaveAsync(saveName,active);await Refresh();message=T("Scenario saved.","සැලසුම සුරැකිණි.");}catch(ArgumentException e){message=e.Message;}catch(Exception){message=T("Could not save to browser storage.","සුරැකීමට නොහැකි විය.");}}
+ async Task Delete(long id){try{if(!await JS.InvokeAsync<bool>("confirm",T("Delete this saved scenario?","මෙය මකන්නද?")))return;await Store.DeleteAsync(id);await Refresh();}catch(Exception){message=T("Could not delete.","මැකීමට නොහැකි විය.");}}
+ void Load(LoanInput i){value=i.Value;deposit=i.Deposit;rate=i.Rate;months=i.Months;method=i.Method;fee=i.Fee;extra=i.Extra;extraStart=i.ExtraStart;reset=i.ResetMonth;resetRate=i.ResetRate;settlementFee=i.SettlementFee;tab="calculator";Compute();}
+ async Task Download(string format){if(result is null)return;try{var bytes=format=="csv"?Exports.Csv(result):Exports.Pdf(result);await JS.InvokeVoidAsync("loanDownload","lankaloan."+format,format=="csv"?"text/csv":"application/pdf",Convert.ToBase64String(bytes));}catch(Exception){message=T("Could not download report.","වාර්තාව බාගත කිරීමට නොහැකි විය.");}}
+}
